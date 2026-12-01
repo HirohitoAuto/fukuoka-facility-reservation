@@ -68,6 +68,7 @@ class LineMessenger:
                     {
                         "type": "text",
                         "text": header_text,
+                        "wrap": True,
                         "color": "#555555",
                         "weight": "bold",
                         "size": "lg",

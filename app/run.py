@@ -103,11 +103,7 @@ def main():
         try:
             LineMessenger(channel_access_token, group_id).push_url_button(
                 RESERVATION_PAGE_URL,
-                header_text=(
-                    f"📢 {SEARCH_CONDITION.target_room}の空き枠"
-                    f"（{SEARCH_CONDITION.time_from:%H:%M}-{SEARCH_CONDITION.time_to:%H:%M}）"
-                    f" {len(new_slots)}件"
-                ),
+                header_text=f"📢 {SEARCH_CONDITION.target_room}の空き枠 {len(new_slots)}件",
                 body_contents=_create_body_contents(new_slots),
             )
         except requests.RequestException as e:
