@@ -1,0 +1,43 @@
+name: Notify vacant slots
+
+on:
+  schedule:
+    - cron: "0 * * * *" # 毎時0分（UTC）に実行
+  workflow_dispatch: # 手動実行を可能にするトリガー
+
+concurrency:
+  group: notify-vacant-slots
+  cancel-in-progress: false
+
+jobs:
+  notify_vacant_slots:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # sent_slots.json をコミットするために必要
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Run scraping and notify
+        run: uv run python app/run.py
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_GROUP_ID: ${{ secrets.LINE_GROUP_ID }}
+
+      - name: Commit and push changes
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git add app/sent_slots.json
+          git diff --staged --quiet || git commit -m "chore: 通知済み空き枠を更新"
+          git pull --rebase origin main
+          git push origin HEAD:main
