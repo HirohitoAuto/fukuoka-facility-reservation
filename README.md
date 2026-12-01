@@ -74,3 +74,7 @@ uv run python app/run.py
 ```
 
 GitHub Actions（`.github/workflows/notify.yml`）では毎時0分に実行し、`app/sent_slots.json` の更新をコミットする。
+
+## 今後の機能追加メモ
+- `app/sent_slots.json` に unix_timestamp の情報も追加し、過去にLINE通知した空き枠でも、一日以上経てば再通知できるようにする
+- 他プロジェクトのLINE情報を使用しているので、本プロジェクト用に作成
