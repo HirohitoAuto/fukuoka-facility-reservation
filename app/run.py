@@ -88,10 +88,12 @@ def main():
         logger.error("スクレイピング失敗: %s", e)
         return
 
-    store = SentSlotsStore(script_dir / "sent_slots.json")
+    store = SentSlotsStore(
+        script_dir / "sent_slots.json", SEARCH_CONDITION.renotify_after
+    )
     current_ids = {_slot_id(slot) for slot in vacant_slots}
     new_slots = sorted(
-        (slot for slot in vacant_slots if not store.is_sent(_slot_id(slot))),
+        (slot for slot in vacant_slots if not store.is_recently_sent(_slot_id(slot))),
         key=lambda s: (s.use_date, s.facility, s.room, s.time_from),
     )
     logger.info("空き枠: %d 件（うち新規 %d 件）", len(vacant_slots), len(new_slots))

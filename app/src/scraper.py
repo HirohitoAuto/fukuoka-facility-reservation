@@ -122,7 +122,7 @@ class Scraper:
         self._post("Home/SearchByFacilityCategory", form_data)
 
     def _select_facilities(self) -> None:
-        """施設選択画面で除外キーワードを含まない施設をすべてチェックして次へ進む。"""
+        """施設選択画面で検索条件の施設をチェックして次へ進む。"""
         html = self._get_html("AvailabilityCheckApplySelectFacility")
         soup = BeautifulSoup(html, "html.parser")
         names = {
@@ -134,12 +134,16 @@ class Scraper:
         if not names:
             raise ScraperError("施設選択画面に施設が表示されていません")
 
-        excluded = self.condition.excluded_facility_keyword
+        targets = self.condition.target_facilities
+        missing = targets - set(names.values())
+        if missing:
+            raise ScraperError(f"施設選択画面に対象施設がありません: {sorted(missing)}")
+
         form_data = []
         for key, value in self._parse_form(html):
             if re.fullmatch(r"SelectFacilities\.Facilities\[\d+\]\.IsChecked", key):
                 name = names.get(self._index_of(key))
-                if name is not None and not (excluded and excluded in name):
+                if name in targets:
                     value = "true"
             form_data.append((key, value))
         form_data.append(("token", "null"))

@@ -6,7 +6,7 @@ SEARCH_CONDITION だけを編集する。
 """
 
 from dataclasses import dataclass
-from datetime import time
+from datetime import time, timedelta
 from enum import IntEnum
 
 
@@ -48,8 +48,8 @@ class Weekday(IntEnum):
 class SearchCondition:
     facility_category: FacilityCategory
     """Home 画面で選ぶ施設分類"""
-    excluded_facility_keyword: str
-    """施設選択画面で、施設名にこの文字列を含む施設は選ばない"""
+    target_facilities: frozenset[str]
+    """施設選択画面で選ぶ施設名（完全一致）。例: 南体育館"""
     target_room: str
     """通知対象の室場名（施設内の部屋）。「競技場 １／５Ｄ面」などの各面が対象になる"""
     time_zone: TimeZone
@@ -62,8 +62,14 @@ class SearchCondition:
     """通知対象の曜日"""
     max_periods: int = 24
     """「次の期間」を押下する最大回数（無限ループ防止）"""
+    renotify_after: timedelta = timedelta(hours=24)
+    """通知済みの枠がまだ空いている場合に、再通知するまでの経過時間"""
 
     def __post_init__(self) -> None:
+        if self.renotify_after <= timedelta(0):
+            raise ValueError("renotify_after は0より大きい時間を指定してください")
+        if not self.target_facilities:
+            raise ValueError("target_facilities は1つ以上指定してください")
         if not self.weekdays:
             raise ValueError("weekdays は1つ以上指定してください")
         if self.time_from >= self.time_to:
@@ -74,7 +80,7 @@ class SearchCondition:
 
 SEARCH_CONDITION = SearchCondition(
     facility_category=FacilityCategory.GYM,
-    excluded_facility_keyword="個人利用",
+    target_facilities=frozenset({"南体育館"}),
     target_room="競技場",
     time_zone=TimeZone.NIGHT,
     time_from=time(20, 0),

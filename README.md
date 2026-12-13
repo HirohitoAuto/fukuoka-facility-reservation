@@ -22,13 +22,13 @@
 ## 実装メモ
 - 予約システムは画面遷移の状態をサーバ側セッションで保持するため、画面と同じ順に API を呼び出す
   1. Home で施設分類「スポーツ施設（体育館）」を選択
-  2. 施設選択で「個人利用」以外の体育館をすべて選択
+  2. 施設選択で `target_facilities` に指定した体育館（現在は南体育館のみ）を選択
   3. 施設別空き状況で 1か月・カレンダー・夜間 を指定して検索する
   4. カレンダーで「空き」「一部空き」の日を選択して時間帯別空き状況を開き、予約可能かつ利用時間を含む枠を抽出する。一度に選択できるのは最大10件のため、10件ずつ繰り返す
   5. 「前に戻る」で施設別空き状況に戻り、「次の期間」で次の1か月に進む
 - カレンダー表示では曜日の絞り込みが無効になるため、曜日はアプリ側で絞り込む
 - 予約受付期間外（抽選・申込期間外のみ）の月に達したら探索を終了する
-- 通知済みの空き枠は `app/sent_slots.json` に記録し、同じ枠を重複通知しない。埋まった枠が再び空いた場合は再通知する
+- 通知済みの空き枠は `app/sent_slots.json` に通知時刻（unix_timestamp）とともに記録し、`renotify_after`（既定24時間）以内の重複通知を防ぐ。それ以上経った枠がまだ空いていれば再通知する。埋まった枠が再び空いた場合も再通知する
 
 ## ディレクトリ構成
 ```
@@ -49,12 +49,13 @@ app/
 ```python
 SEARCH_CONDITION = SearchCondition(
     facility_category=FacilityCategory.GYM,   # 施設分類
-    excluded_facility_keyword="個人利用",      # 施設名にこの文字列を含む施設は除外
+    target_facilities=frozenset({"南体育館"}),  # 対象の施設名（完全一致）
     target_room="競技場",                      # 室場名
     time_zone=TimeZone.NIGHT,                 # 表示時間帯
     time_from=time(20, 0),                    # 利用時間（この時間を含む枠が対象）
     time_to=time(22, 0),
     weekdays=frozenset({Weekday.TUESDAY, Weekday.WEDNESDAY, Weekday.THURSDAY, Weekday.FRIDAY}),
+    renotify_after=timedelta(hours=24),       # 通知済みの枠がまだ空いている場合に再通知するまでの時間（省略時は24時間）
 )
 ```
 
@@ -76,5 +77,4 @@ uv run python app/run.py
 GitHub Actions（`.github/workflows/notify.yml`）では毎時0分に実行し、`app/sent_slots.json` の更新をコミットする。
 
 ## 今後の機能追加メモ
-- `app/sent_slots.json` に unix_timestamp の情報も追加し、過去にLINE通知した空き枠でも、一日以上経てば再通知できるようにする
 - 他プロジェクトのLINE情報を使用しているので、本プロジェクト用に作成
