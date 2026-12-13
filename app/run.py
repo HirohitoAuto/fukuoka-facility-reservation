@@ -1,5 +1,6 @@
 import logging
 import os
+import sys
 from pathlib import Path
 
 import requests
@@ -78,7 +79,7 @@ def main():
         vacant_slots = Scraper(SEARCH_CONDITION).fetch_vacant_slots()
     except (requests.RequestException, ScraperError) as e:
         logger.error("スクレイピング失敗: %s", e)
-        return
+        sys.exit(1)
 
     store = SentSlotsStore(
         script_dir / "sent_slots.json", SEARCH_CONDITION.renotify_after
@@ -102,6 +103,7 @@ def main():
             )
         except requests.RequestException as e:
             logger.error("LINE送信失敗: %s", e)
+            sys.exit(1)
         else:
             for slot in new_slots:
                 store.mark_as_sent(_slot_id(slot))
