@@ -12,8 +12,69 @@
 | 表示形式 | カレンダー | 各施設のカレンダーが表示されるが、「競技場」のみが検索対象<br>「次の期間」ボタンを押下すると、次の1カ月のカレンダーが表示される |
 | 表示時間帯 | 夜間 |  |
 | 表示曜日 | 火曜日、水曜日、木曜日、金曜日 |  |
+| 利用時間 | 20:00〜22:00 を含む枠 | 時間帯別空き状況で確認する。競技場の各面（１／２Ａ面、１／５Ｄ面など）が対象 |
 
 ## 処理フロー
-1. [福岡市の公共施設予約システム](https://www3.11489.jp/fukuoka/user/AvailabilityCheckApplySelectDays)をスクレイピングし、検索条件に合致する空き枠を探索。ページ内の「次の期間」を押下し、可能な限り長い期間を調査する。
+1. [福岡市の公共施設予約システム](https://www3.11489.jp/fukuoka/user/AvailabilityCheckApplySelectDays)をスクレイピングし、検索条件に合致する空き枠を探索。ページ内の「次の期間」を押下し、可能な限り長い期間を調査する。カレンダーで空きのある日は時間帯別空き状況を開き、利用時間を含む枠を探す。
 
 2. LINEで通知をおこなう
+
+## 実装メモ
+- 予約システムは画面遷移の状態をサーバ側セッションで保持するため、画面と同じ順に API を呼び出す
+  1. Home で施設分類「スポーツ施設（体育館）」を選択
+  2. 施設選択で `target_facilities` に指定した体育館（現在は南体育館のみ）を選択
+  3. 施設別空き状況で 1か月・カレンダー・夜間 を指定して検索する
+  4. カレンダーで「空き」「一部空き」の日を選択して時間帯別空き状況を開き、予約可能かつ利用時間を含む枠を抽出する。一度に選択できるのは最大10件のため、10件ずつ繰り返す
+  5. 「前に戻る」で施設別空き状況に戻り、「次の期間」で次の1か月に進む
+- カレンダー表示では曜日の絞り込みが無効になるため、曜日はアプリ側で絞り込む
+- 予約受付期間外（抽選・申込期間外のみ）の月に達したら探索を終了する
+- 通知済みの空き枠は `app/sent_slots.json` に通知時刻（unix_timestamp）とともに記録し、`renotify_after`（既定24時間）以内の重複通知を防ぐ。それ以上経った枠がまだ空いていれば再通知する。埋まった枠が再び空いた場合も再通知する
+
+## ディレクトリ構成
+```
+app/
+├── run.py                    # エントリーポイント（空き枠の抽出と LINE 通知）
+├── sent_slots.json           # 通知済み空き枠の記録
+└── src/
+    ├── config.py             # 検索条件（施設分類・室場・時間帯・曜日など）
+    ├── scraper.py            # 予約システムのスクレイピング
+    └── utils/
+        ├── line_messenger.py # LINE Messaging API での送信
+        └── sent_slots_store.py
+```
+
+## 検索条件の変更
+`app/src/config.py` の `SEARCH_CONDITION` を編集する。
+
+```python
+SEARCH_CONDITION = SearchCondition(
+    facility_category=FacilityCategory.GYM,   # 施設分類
+    target_facilities=frozenset({"南体育館"}),  # 対象の施設名（完全一致）
+    target_room="競技場",                      # 室場名
+    time_zone=TimeZone.NIGHT,                 # 表示時間帯
+    time_from=time(20, 0),                    # 利用時間（この時間を含む枠が対象）
+    time_to=time(22, 0),
+    weekdays=frozenset({Weekday.TUESDAY, Weekday.WEDNESDAY, Weekday.THURSDAY, Weekday.FRIDAY}),
+    renotify_after=timedelta(hours=24),       # 通知済みの枠がまだ空いている場合に再通知するまでの時間（省略時は24時間）
+)
+```
+
+表示期間（1か月）と表示形式（カレンダー）は解析処理の前提のため固定とし、`scraper.py` で管理する。
+
+## 実行方法
+`.env` に以下を設定して実行する。GitHub Actions では同名の Secrets を設定する。
+
+| 環境変数 | 内容 |
+| --- | --- |
+| `LINE_CHANNEL_ACCESS_TOKEN` | LINE Messaging API のチャネルアクセストークン |
+| `LINE_GROUP_ID` | 通知先の LINE グループ ID |
+
+```bash
+uv sync
+uv run python app/run.py
+```
+
+GitHub Actions（`.github/workflows/notify.yml`）は `workflow_dispatch` のみで起動する。外部サービスから GitHub API（`POST /repos/{owner}/{repo}/actions/workflows/notify.yml/dispatches`、`{"ref":"main"}`）を定期的に呼んで実行し、`app/sent_slots.json` の更新をコミットする。
+
+## 今後の機能追加メモ
+- 他プロジェクトのLINE情報を使用しているので、本プロジェクト用に作成
