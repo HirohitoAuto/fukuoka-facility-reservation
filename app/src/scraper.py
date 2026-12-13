@@ -87,16 +87,30 @@ class Scraper:
 
     def fetch_vacant_slots(self) -> list[Slot]:
         """検索条件に合致する空き枠を、予約受付期間の終わりまで探索して返す。"""
+        c = self.condition
+        logger.info(
+            "検索条件: 分類=%s 施設=%s 室場=%s 時間帯=%s 希望時刻=%s-%s 曜日=%s 最大期間数=%d",
+            c.facility_category.name,
+            sorted(c.target_facilities),
+            c.target_room,
+            c.time_zone.name,
+            f"{c.time_from:%H:%M}",
+            f"{c.time_to:%H:%M}",
+            [w.name for w in sorted(c.weekdays)],
+            c.max_periods,
+        )
         self._select_facility_category()
         self._select_facilities()
         form_data, calendar = self._search_calendar()
 
         slots: list[Slot] = []
         max_periods = self.condition.max_periods
-        for _ in range(max_periods + 1):
+        for period in range(max_periods + 1):
             if not self._has_reservable_cell(calendar):
+                logger.info("期間 %d: 予約受付期間外のため探索を終了", period + 1)
                 break
             candidates = self._candidate_cells(calendar)
+            found_before = len(slots)
             for i in range(0, len(candidates), _MAX_SELECTION):
                 selection = self._build_selection(
                     calendar, set(candidates[i : i + _MAX_SELECTION])
@@ -104,6 +118,12 @@ class Scraper:
                 time_slots, time_page_form = self._fetch_time_slots(form_data + selection)
                 slots.extend(time_slots)
                 form_data = self._back_to_calendar(time_page_form)
+            logger.info(
+                "期間 %d: 候補日 %d 件（対象曜日の空き/一部空き）、条件に合う枠 %d 件",
+                period + 1,
+                len(candidates),
+                len(slots) - found_before,
+            )
             calendar = self._next_period(form_data)
         else:
             logger.warning("探索期間の上限（%d 回）に達しました", max_periods)
