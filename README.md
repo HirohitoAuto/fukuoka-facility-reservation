@@ -4,6 +4,37 @@
 ## 概要
 [福岡市の公共施設予約システム](https://www3.11489.jp/fukuoka/user/AvailabilityCheckApplySelectDays)から、以下の条件の予約空き枠をウェブスクレイピングにて探し、LINE通知をおこなう。
 
+## システム構成
+```mermaid
+flowchart LR
+    cron["cron-job.org<br>Cronjobs: trigger_fukuoka-facility-reservation"]
+    subgraph GH["GitHub"]
+        actions["GitHub Actions<br>notify.yml"]
+        repo[("リポジトリ<br>app/sent_slots.json")]
+    end
+    app["app/run.py<br>Scraper / SentSlotsStore / LineMessenger"]
+    site["福岡市 公共施設予約システム"]
+    line["LINE Messaging API<br>公式アカウント: Sneak Dog"]
+    group["LINEグループ<br>ガッと体育館予約"]
+
+    cron -->|"①workflow_dispatch<br>GitHub API を定期呼び出し"| actions
+    actions -->|"②実行"| app
+    app -->|"③スクレイピングで空き枠取得"| site
+    app <-->|"④通知済み枠の読み書き"| repo
+    app -->|"⑤Flex Message 送信"| line
+    line -->|"⑥通知"| group
+    actions -->|"⑦sent_slots.json の更新をコミット"| repo
+```
+
+### 処理フロー
+1. cron-job.org が定期的に GitHub API を呼び、`notify.yml` を `workflow_dispatch` で起動する
+2. GitHub Actions が `app/run.py` を実行する
+3. [福岡市の公共施設予約システム](https://www3.11489.jp/fukuoka/user/AvailabilityCheckApplySelectDays)をスクレイピングし、検索条件に合致する空き枠を探索する。ページ内の「次の期間」を押下し、可能な限り長い期間を調査する。カレンダーで空きのある日は時間帯別空き状況を開き、利用時間を含む枠を探す
+4. `sent_slots.json` を参照して通知済みの枠を除外する
+5. 新規の空き枠を1通の Flex Message にまとめ、LINE Messaging API（Sneak Dog）で送信する
+6. 通知先のグループ「ガッと体育館予約」に届く
+7. GitHub Actions が `sent_slots.json` の更新をリポジトリにコミットする
+
 ## コード
 Python 3.12 以上・`uv` で管理する。`app/run.py` が全体の流れを担い、役割ごとにモジュールを分けている。
 
@@ -22,11 +53,6 @@ Python 3.12 以上・`uv` で管理する。`app/run.py` が全体の流れを�
 | 表示時間帯 | 夜間 |  |
 | 表示曜日 | 火曜日、水曜日、木曜日、金曜日 |  |
 | 利用時間 | 20:00〜22:00 を含む枠 | 時間帯別空き状況で確認する。競技場の各面（１／２Ａ面、１／５Ｄ面など）が対象 |
-
-## 処理フロー
-1. [福岡市の公共施設予約システム](https://www3.11489.jp/fukuoka/user/AvailabilityCheckApplySelectDays)をスクレイピングし、検索条件に合致する空き枠を探索。ページ内の「次の期間」を押下し、可能な限り長い期間を調査する。カレンダーで空きのある日は時間帯別空き状況を開き、利用時間を含む枠を探す。
-
-2. LINEで通知をおこなう
 
 ## 実装メモ
 - 予約システムは画面遷移の状態をサーバ側セッションで保持するため、画面と同じ順に API を呼び出す
