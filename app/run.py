@@ -14,7 +14,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Load environment variables from .env file if it exists
 script_dir = Path(__file__).parent
 env_path = script_dir.parent / ".env"
 if env_path.exists():
@@ -41,14 +40,7 @@ def _format_date(slot: Slot) -> str:
 
 
 def _create_body_contents(slots: list[Slot]) -> list:
-    """Flex MessageのbodyContents用リストを生成する。
-
-    Args:
-        slots (list[Slot]): 通知する空き枠（日付順）
-
-    Returns:
-        list: Flex Messageのbody contentsリスト
-    """
+    """通知する空き枠（日付順）から Flex Message の body contents を生成する。"""
     return [
         {
             "type": "text",

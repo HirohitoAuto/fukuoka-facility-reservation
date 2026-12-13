@@ -27,10 +27,6 @@ class TimeZone(IntEnum):
     AFTERNOON = 2
     NIGHT = 3
 
-    @property
-    def label(self) -> str:
-        return {0: "全日", 1: "午前", 2: "午後", 3: "夜間"}[self.value]
-
 
 class Weekday(IntEnum):
     """予約システムの曜日コード（WeekdayCode）。"""

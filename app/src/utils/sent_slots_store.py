@@ -1,6 +1,5 @@
 import json
 import time
-from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
@@ -13,15 +12,9 @@ class SentSlotsStore:
     通知から renotify_after 以上経った枠は、まだ空いていれば再通知される。
     """
 
-    def __init__(
-        self,
-        store_path: str | Path,
-        renotify_after: timedelta,
-        now: Callable[[], float] = time.time,
-    ):
+    def __init__(self, store_path: str | Path, renotify_after: timedelta):
         self._path = Path(store_path)
         self._renotify_after = renotify_after
-        self._now = now
         self._sent: dict[str, int] = self._load()
 
     def _load(self) -> dict[str, int]:
@@ -44,8 +37,8 @@ class SentSlotsStore:
         sent_at = self._sent.get(slot_id)
         return (
             sent_at is not None
-            and self._now() - sent_at < self._renotify_after.total_seconds()
+            and time.time() - sent_at < self._renotify_after.total_seconds()
         )
 
     def mark_as_sent(self, slot_id: str) -> None:
-        self._sent[slot_id] = int(self._now())
+        self._sent[slot_id] = int(time.time())

@@ -19,13 +19,6 @@ class LineMessenger:
         response.raise_for_status()
         return response
 
-    def push_message(self, message: str) -> requests.Response:
-        """LINEグループにメッセージを送信する
-        ※ 現在は使用していない。URLプレビューカードを表示させる場合はこちらを使用する
-        """
-        data = {"to": self.group_id, "messages": [{"type": "text", "text": message}]}
-        return self._post(data)
-
     def push_url_button(self, uri: str, header_text: str | None = None, body_contents: list | None = None) -> requests.Response:
         """URLプレビューカードを表示させずにボタン形式でURLを送信する
 
