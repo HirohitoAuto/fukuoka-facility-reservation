@@ -74,7 +74,7 @@ uv sync
 uv run python app/run.py
 ```
 
-GitHub Actions（`.github/workflows/notify.yml`）では毎時0分に実行し、`app/sent_slots.json` の更新をコミットする。
+GitHub Actions（`.github/workflows/notify.yml`）は `workflow_dispatch` のみで起動する。外部サービスから GitHub API（`POST /repos/{owner}/{repo}/actions/workflows/notify.yml/dispatches`、`{"ref":"main"}`）を定期的に呼んで実行し、`app/sent_slots.json` の更新をコミットする。
 
 ## 今後の機能追加メモ
 - 他プロジェクトのLINE情報を使用しているので、本プロジェクト用に作成

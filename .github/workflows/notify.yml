@@ -1,9 +1,7 @@
 name: Notify vacant slots
 
 on:
-  schedule:
-    - cron: "0 * * * *" # 毎時0分（UTC）に実行
-  workflow_dispatch: # 手動実行を可能にするトリガー
+  workflow_dispatch: # 外部サービスからの API 呼び出しと手動実行用のトリガー
 
 concurrency:
   group: notify-vacant-slots
