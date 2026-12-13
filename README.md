@@ -4,6 +4,15 @@
 ## 概要
 [福岡市の公共施設予約システム](https://www3.11489.jp/fukuoka/user/AvailabilityCheckApplySelectDays)から、以下の条件の予約空き枠をウェブスクレイピングにて探し、LINE通知をおこなう。
 
+## コード
+Python 3.12 以上・`uv` で管理する。`app/run.py` が全体の流れを担い、役割ごとにモジュールを分けている。
+
+- `app/run.py`: 環境変数を検証し、`Scraper` で空き枠を取得する。`SentSlotsStore` で通知済みを除外し、新規の空き枠を1通にまとめて `LineMessenger` で送信する。スクレイピングや LINE 送信に失敗した場合は終了コード1で終了する
+- `app/src/config.py`: 検索条件 `SearchCondition`（施設分類・施設名・室場・時間帯・利用時間・曜日・探索期間の上限・再通知間隔）を定義し、実際の値を `SEARCH_CONDITION` に持つ
+- `app/src/scraper.py`: `Scraper` が予約システムの画面遷移を再現して空き枠 `Slot` を返す。通信は `tenacity` による指数バックオフで最大5回リトライする
+- `app/src/utils/line_messenger.py`: LINE Messaging API で Flex Message（空き枠一覧と予約システムを開くボタン）をグループに送信する
+- `app/src/utils/sent_slots_store.py`: 通知済みの空き枠を `app/sent_slots.json` に読み書きする
+
 ## 検索条件
 
 | 項目 | 条件 | 備考 |
@@ -27,20 +36,26 @@
   4. カレンダーで「空き」「一部空き」の日を選択して時間帯別空き状況を開き、予約可能かつ利用時間を含む枠を抽出する。一度に選択できるのは最大10件のため、10件ずつ繰り返す
   5. 「前に戻る」で施設別空き状況に戻り、「次の期間」で次の1か月に進む
 - カレンダー表示では曜日の絞り込みが無効になるため、曜日はアプリ側で絞り込む
-- 予約受付期間外（抽選・申込期間外のみ）の月に達したら探索を終了する
+- 予約受付期間外（抽選・申込期間外のみ）の月に達したら探索を終了する。「次の期間」の押下は最大 `max_periods`（既定24回）までで、上限に達した場合は警告ログを出して終了する
 - 通知済みの空き枠は `app/sent_slots.json` に通知時刻（unix_timestamp）とともに記録し、`renotify_after`（既定24時間）以内の重複通知を防ぐ。それ以上経った枠がまだ空いていれば再通知する。埋まった枠が再び空いた場合も再通知する
 
 ## ディレクトリ構成
 ```
-app/
-├── run.py                    # エントリーポイント（空き枠の抽出と LINE 通知）
-├── sent_slots.json           # 通知済み空き枠の記録
-└── src/
-    ├── config.py             # 検索条件（施設分類・室場・時間帯・曜日など）
-    ├── scraper.py            # 予約システムのスクレイピング
-    └── utils/
-        ├── line_messenger.py # LINE Messaging API での送信
-        └── sent_slots_store.py
+.
+├── .github/
+│   └── workflows/
+│       └── notify.yml            # 外部からの workflow_dispatch で実行し、通知記録をコミット
+├── app/
+│   ├── run.py                    # エントリーポイント（空き枠の抽出と LINE 通知）
+│   ├── sent_slots.json           # 通知済み空き枠の記録
+│   └── src/
+│       ├── config.py             # 検索条件（SEARCH_CONDITION）
+│       ├── scraper.py            # 予約システムのスクレイピング
+│       └── utils/
+│           ├── line_messenger.py     # LINE Messaging API での送信
+│           └── sent_slots_store.py   # 通知済み空き枠の読み書き
+├── pyproject.toml                # 依存パッケージ
+└── uv.lock
 ```
 
 ## 検索条件の変更
@@ -55,6 +70,7 @@ SEARCH_CONDITION = SearchCondition(
     time_from=time(20, 0),                    # 利用時間（この時間を含む枠が対象）
     time_to=time(22, 0),
     weekdays=frozenset({Weekday.TUESDAY, Weekday.WEDNESDAY, Weekday.THURSDAY, Weekday.FRIDAY}),
+    max_periods=24,                           # 「次の期間」を押下する最大回数（省略時は24回）
     renotify_after=timedelta(hours=24),       # 通知済みの枠がまだ空いている場合に再通知するまでの時間（省略時は24時間）
 )
 ```
