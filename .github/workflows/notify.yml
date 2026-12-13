@@ -11,6 +11,8 @@ concurrency:
 
 jobs:
   notify_vacant_slots:
+    # 手動実行で main 以外を選んでも、通知記録が main に push されないようにする
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write # sent_slots.json をコミットするために必要
