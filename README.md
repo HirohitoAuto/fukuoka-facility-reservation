@@ -17,7 +17,7 @@ flowchart LR
     line["LINE Messaging API<br>公式アカウント: Sneak Dog"]
     group["LINEグループ<br>ガッと体育館予約"]
 
-    cron -->|"①workflow_dispatch<br>GitHub API を定期呼び出し"| actions
+    cron -->|"①workflow_dispatch<br>GitHub API を10分に1回呼び出し"| actions
     actions -->|"②実行"| app
     app -->|"③スクレイピングで空き枠取得"| site
     app <-->|"④通知済み枠の読み書き"| repo
@@ -27,7 +27,7 @@ flowchart LR
 ```
 
 ### 処理フロー
-1. cron-job.org が定期的に GitHub API を呼び、`notify.yml` を `workflow_dispatch` で起動する
+1. cron-job.org が10分に1回 GitHub API を呼び、`notify.yml` を `workflow_dispatch` で起動する
 2. GitHub Actions が `app/run.py` を実行する
 3. [福岡市の公共施設予約システム](https://www3.11489.jp/fukuoka/user/AvailabilityCheckApplySelectDays)をスクレイピングし、検索条件に合致する空き枠を探索する。ページ内の「次の期間」を押下し、可能な限り長い期間を調査する。カレンダーで空きのある日は時間帯別空き状況を開き、利用時間を含む枠を探す
 4. `sent_slots.json` を参照して通知済みの枠を除外する
